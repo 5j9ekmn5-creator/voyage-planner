@@ -1,0 +1,437 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Voyage Planner Pro V2</title>
+    <style>
+        :root {
+            --primary-color: #1a365d;
+            --secondary-color: #2b6cb0;
+            --bg-color: #f7fafc;
+            --card-bg: #ffffff;
+            --text-color: #2d3748;
+            --border-color: #e2e8f0;
+        }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            line-height: 1.6;
+            margin: 0;
+            padding: 20px;
+        }
+        .container {
+            max-width: 1100px;
+            margin: 0 auto;
+            background: var(--card-bg);
+            padding: 30px;
+            border-radius: 12px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.05);
+        }
+        h1 {
+            color: var(--primary-color);
+            text-align: center;
+            margin-bottom: 30px;
+            border-bottom: 3px solid var(--secondary-color);
+            padding-bottom: 10px;
+        }
+        .drop-zone {
+            border: 3px dashed var(--secondary-color);
+            background: #ebf8ff;
+            padding: 30px;
+            text-align: center;
+            border-radius: 8px;
+            cursor: pointer;
+            margin-bottom: 25px;
+            transition: all 0.3s ease;
+        }
+        .drop-zone:hover {
+            background: #cee9f8;
+        }
+        .status-message {
+            font-weight: bold;
+            color: #2f855a;
+            margin-top: 10px;
+            display: none;
+        }
+        .form-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+            gap: 20px;
+            margin-bottom: 25px;
+            background: #f8fafc;
+            padding: 20px;
+            border-radius: 8px;
+            border: 1px solid var(--border-color);
+        }
+        .form-group {
+            display: flex;
+            flex-direction: column;
+        }
+        .form-group label {
+            font-weight: bold;
+            margin-bottom: 8px;
+            color: var(--primary-color);
+        }
+        .form-group input, .form-group select {
+            padding: 10px;
+            border: 1px solid var(--border-color);
+            border-radius: 6px;
+            font-size: 14px;
+        }
+        .slider-container {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .slider-container input[type="range"] {
+            flex: 1;
+        }
+        .slider-value {
+            font-weight: bold;
+            min-width: 60px;
+            text-align: right;
+        }
+        button.btn-calc {
+            display: block;
+            width: 100%;
+            background: var(--secondary-color);
+            color: white;
+            border: none;
+            padding: 15px;
+            font-size: 18px;
+            font-weight: bold;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: background 0.2s;
+            margin-bottom: 30px;
+        }
+        button.btn-calc:hover {
+            background: var(--primary-color);
+        }
+        .table-responsive {
+            overflow-x: auto;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 10px;
+            font-size: 14px;
+        }
+        th, td {
+            border: 1px solid var(--border-color);
+            padding: 12px 10px;
+            text-align: center;
+        }
+        th {
+            background-color: var(--primary-color);
+            color: white;
+            font-weight: 600;
+        }
+        tr:nth-child(even) {
+            background-color: #f8fafc;
+        }
+        .total-row {
+            font-weight: bold;
+            background-color: #edf2f7 !important;
+            color: var(--primary-color);
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>Voyage Planner Pro V2</h1>
+    
+    <div class="drop-zone" id="dropZone">
+        <p style="margin:0; font-size: 16px; font-weight: bold;">ここにGarminのルートGPXファイルをドロップ</p>
+        <p style="margin:5px 0 0 0; color: #666; font-size: 13px;">（またはクリックしてファイルを選択）</p>
+        <input type="file" id="fileInput" accept=".gpx" style="display: none;">
+        <div class="status-message" id="statusMessage"></div>
+    </div>
+
+    <div class="form-grid">
+        <div class="form-group">
+            <label for="depTime">出港日時</label>
+            <input type="datetime-local" id="depTime">
+        </div>
+        
+        <div class="form-group">
+            <label for="speed">巡航速度 (Speed)</label>
+            <div class="slider-container">
+                <input type="range" id="speed" min="1.0" max="15.0" step="0.5" value="5.0">
+                <span class="slider-value" id="speedVal">5.0 kt</span>
+            </div>
+        </div>
+
+        <div class="form-group">
+            <label for="fuelRate">燃料消費量 (1時間あたり)</label>
+            <div class="slider-container">
+                <input type="range" id="fuelRate" min="0.5" max="20.0" step="0.1" value="2.0">
+                <span class="slider-value" id="fuelRateVal">2.0 L/h</span>
+            </div>
+        </div>
+
+        <div class="form-group">
+            <label for="variation">磁気偏差 (Variation)</label>
+            <div style="display: flex; gap: 5px;">
+                <input type="number" id="variation" value="7.0" step="0.5" style="width: 70px; text-align: center;">
+                <select id="varDir">
+                    <option value="W" selected>W (西偏)</option>
+                    <option value="E">E (東偏)</option>
+                </select>
+            </div>
+        </div>
+    </div>
+
+    <button class="btn-calc" id="calcBtn">計画を計算する</button>
+
+    <div class="table-responsive">
+        <table id="resultTable" style="display: none;">
+            <thead>
+                <tr>
+                    <th>レグ</th>
+                    <th>経由地 (Waypoint)</th>
+                    <th>位置情報 (緯度・経度)</th>
+                    <th>真方位<br>(True)</th>
+                    <th>磁針方位<br>(Mag)</th>
+                    <th>区間距離<br>(Leg NM)</th>
+                    <th>積算距離<br>(Total NM)</th>
+                    <th>予想通過時刻<br>(ETA)</th>
+                    <th>区間燃料<br>(Leg L)</th>
+                    <th>積算燃料<br>(Total L)</th>
+                </tr>
+            </thead>
+            <tbody id="tableBody">
+                </tbody>
+        </table>
+    </div>
+</div>
+<script>
+    let waypoints = [];
+    const dropZone = document.getElementById('dropZone');
+    const fileInput = document.getElementById('fileInput');
+    const statusMessage = document.getElementById('statusMessage');
+    const resultTable = document.getElementById('resultTable');
+    const tableBody = document.getElementById('tableBody');
+
+    // スライダーの数値連動設定
+    const speedInput = document.getElementById('speed');
+    const speedVal = document.getElementById('speedVal');
+    speedInput.addEventListener('input', () => { speedVal.textContent = parseFloat(speedInput.value).toFixed(1) + ' kt'; });
+
+    const fuelRateInput = document.getElementById('fuelRate');
+    const fuelRateVal = document.getElementById('fuelRateVal');
+    fuelRateInput.addEventListener('input', () => { fuelRateVal.textContent = parseFloat(fuelRateInput.value).toFixed(1) + ' L/h'; });
+
+    // 初期出港日時に現在時刻をセット
+    const now = new Date();
+    now.setMinutes(now.getMinutes() - now.getTimezoneOffset());
+    document.getElementById('depTime').value = now.toISOString().slice(0, 16);
+
+    // ドラッグ＆ドロップのイベント処理（修正済）
+    dropZone.addEventListener('click', () => fileInput.click());
+    dropZone.addEventListener('dragover', (e) => { e.preventDefault(); dropZone.style.background = '#cee9f8'; });
+    dropZone.addEventListener('dragleave', () => { dropZone.style.background = '#ebf8ff'; });
+    dropZone.addEventListener('drop', (e) => { e.preventDefault(); dropZone.style.background = '#ebf8ff'; handleFiles(e.dataTransfer.files); });
+    fileInput.addEventListener('change', (e) => handleFiles(e.target.files));
+
+    function handleFiles(files) {
+        if (files.length === 0) return;
+        const file = files[0];
+        const reader = new FileReader();
+        reader.onload = function(e) { parseGPX(e.target.result, file.name); };
+        reader.readAsText(file);
+    }
+
+    // GPXファイルの解析処理
+    function parseGPX(xmlText, fileName) {
+        const parser = new DOMParser();
+        const xmlDoc = parser.parseFromString(xmlText, "text/xml");
+        waypoints = [];
+
+        // <rtept>（ルートポイント）を探す
+        let points = xmlDoc.getElementsByTagName('rtept');
+        
+        // もしルートポイントがなければ <wpt>（ウェイポイント単体）を探す
+        if (points.length === 0) {
+            points = xmlDoc.getElementsByTagName('wpt');
+        }
+
+        if (points.length === 0) {
+            statusMessage.style.color = '#e53e3e';
+            statusMessage.textContent = "有効なルートデータ（ポイント情報）が見つかりませんでした。";
+            statusMessage.style.display = 'block';
+            return;
+        }
+
+        for (let i = 0; i < points.length; i++) {
+            const pt = points[i];
+            const lat = parseFloat(pt.getAttribute('lat'));
+            const lon = parseFloat(pt.getAttribute('lon'));
+            let name = "Waypoint " + (i + 1);
+            const nameNode = pt.getElementsByTagName('name')[0];
+            if (nameNode && nameNode.textContent) {
+                name = nameNode.textContent;
+            }
+            waypoints.push({ name: name, lat: lat, lon: lon });
+        }
+
+        statusMessage.style.color = '#2f855a';
+        statusMessage.textContent = `読込完了：${fileName} (${waypoints.length}ポイント)`;
+        statusMessage.style.display = 'block';
+        
+        // データを読み込んだらテーブルをクリアして準備
+        resultTable.style.display = 'none';
+    }
+
+    // 度数法からヨット仕様の「度分（137°15.700'E）」形式への変換
+    function formatCoords(lat, lon) {
+        const latHem = lat >= 0 ? 'N' : 'S';
+        const absLat = Math.abs(lat);
+        const latDeg = Math.floor(absLat);
+        const latMin = ((absLat - latDeg) * 60).toFixed(3);
+
+        const lonHem = lon >= 0 ? 'E' : 'W';
+        const absLon = Math.abs(lon);
+        const lonDeg = Math.floor(absLon);
+        const lonMin = ((absLon - lonDeg) * 60).toFixed(3);
+
+        return latDeg + '°' + latMin + '\'' + latHem + '<br>' + lonDeg + '°' + lonMin + '\'' + lonHem;
+    }
+
+    // ヒュベニの公式による2点間の距離（NM）と方位角の計算
+    function calculateNav(pt1, pt2) {
+        const radLat1 = pt1.lat * Math.PI / 180;
+        const radLon1 = pt1.lon * Math.PI / 180;
+        const radLat2 = pt2.lat * Math.PI / 180;
+        const radLon2 = pt2.lon * Math.PI / 180;
+
+        // 距離計算（大圏航路近似）
+        const dLon = radLon2 - radLon1;
+        const y = Math.sin(dLon) * Math.cos(radLat2);
+        const x = Math.cos(radLat1) * Math.sin(radLat2) - Math.sin(radLat1) * Math.cos(radLat2) * Math.cos(dLon);
+        let brng = Math.atan2(y, x) * 180 / Math.PI;
+        brng = (brng + 360) % 360; // 真方位 (0-359度)
+
+        // 地球半径を海里基準にする (1度 = 60海里)
+        const dLat = (pt2.lat - pt1.lat) * 60;
+        const dLonDeg = (pt2.lon - pt1.lon) * 60;
+        const cosLat = Math.cos((radLat1 + radLat2) / 2);
+        const dist = Math.sqrt(dLat * dLat + (dLonDeg * cosLat) * (dLonDeg * cosLat)); // 海里（NM）
+
+        return { distance: dist, bearing: brng };
+    }
+
+    // 日時のフォーマット (MM/DD HH:MM)
+    function formatDate(date) {
+        const m = String(date.getMonth() + 1).padStart(2, '0');
+        const d = String(date.getDate()).padStart(2, '0');
+        const h = String(date.getHours()).padStart(2, '0');
+        const min = String(date.getMinutes()).padStart(2, '0');
+        return `${m}/${d} ${h}:${min}`;
+    }
+
+    // メイン計算実行
+    document.getElementById('calcBtn').addEventListener('click', () => {
+        if (waypoints.length === 0) {
+            alert('最初にGPXファイルを読み込ませてください。');
+            return;
+        }
+
+        const depTimeInput = document.getElementById('depTime').value;
+        if (!depTimeInput) {
+            alert('出港日時を入力してください。');
+            return;
+        }
+
+        let currentTime = new Date(depTimeInput);
+        const speed = parseFloat(speedInput.value);
+        const fuelRate = parseFloat(fuelRateInput.value);
+        
+        let varValue = parseFloat(document.getElementById('variation').value);
+        const varDir = document.getElementById('varDir').value;
+        // 西偏(W)ならプラス、東偏(E)ならマイナスして磁針方位を出す（日本のコンパス追従用）
+        const varOffset = varDir === 'W' ? varValue : -varValue;
+
+        tableBody.innerHTML = '';
+        
+        let totalDist = 0;
+        let totalFuel = 0;
+
+        // スタート地点（1箇所目）の行を追加
+        let row = document.createElement('tr');
+        row.innerHTML = `
+            <td>-</td>
+            <td style="font-weight:bold; color:#1a365d;">${waypoints[0].name}</td>
+            <td style="font-family:monospace;">${formatCoords(waypoints[0].lat, waypoints[0].lon)}</td>
+            <td>-</td>
+            <td>-</td>
+            <td>-</td>
+            <td>0.0 NM</td>
+            <td style="font-weight:bold; color:#2b6cb0;">${formatDate(currentTime)} (出港)</td>
+            <td>-</td>
+            <td>0.0 L</td>
+        `;
+        tableBody.appendChild(row);
+
+        // 各レグの計算
+        for (let i = 0; i < waypoints.length - 1; i++) {
+            const pt1 = waypoints[i];
+            const pt2 = waypoints[i + 1];
+            const nav = calculateNav(pt1, pt2);
+
+            const legDist = nav.distance;
+            totalDist += legDist;
+
+            // 真方位と磁針方位
+            const trueBrng = Math.round(nav.bearing);
+            const magBrng = (trueBrng + varOffset + 360) % 360;
+
+            // 所要時間（時間）と燃料
+            const legHours = legDist / speed;
+            const legFuel = legHours * fuelRate;
+            totalFuel += legFuel;
+
+            // ETAの更新
+            currentTime = new Date(currentTime.getTime() + legHours * 60 * 60 * 1000);
+
+            row = document.createElement('tr');
+            row.innerHTML = `
+                <td style="font-weight:bold;">LEG ${i + 1}</td>
+                <td style="font-weight:bold; color:#1a365d;">${pt2.name}</td>
+                <td style="font-family:monospace;">${formatCoords(pt2.lat, pt2.lon)}</td>
+                <td>${trueBrng}°</td>
+                <td style="font-weight:bold; color:#c53030;">${magBrng}°</td>
+                <td>${legDist.toFixed(1)} NM</td>
+                <td>${totalDist.toFixed(1)} NM</td>
+                <td style="font-weight:bold; color:#2b6cb0;">${formatDate(currentTime)}</td>
+                <td>${legFuel.toFixed(1)} L</td>
+                <td>${totalFuel.toFixed(1)} L</td>
+            `;
+            tableBody.appendChild(row);
+        }
+
+        // 合計行の追加
+        const totalRow = document.createElement('tr');
+        totalRow.className = 'total-row';
+        totalRow.innerHTML = `
+            <td>合計</td>
+            <td>${waypoints.length} ポイント</td>
+            <td>-</td>
+            <td>-</td>
+            <td>-</td>
+            <td>-</td>
+            <td>${totalDist.toFixed(1)} NM</td>
+            <td>-</td>
+            <td>-</td>
+            <td style="font-size:16px; color:#c53030;">${totalFuel.toFixed(1)} L</td>
+        `;
+        tableBody.appendChild(totalRow);
+
+        resultTable.style.display = 'table';
+    });
+</script>
+</body>
+</html>
